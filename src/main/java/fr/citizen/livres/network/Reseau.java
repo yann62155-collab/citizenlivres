@@ -8,7 +8,8 @@ public final class Reseau {
     private Reseau() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        // Facultatif : un joueur qui a le mod peut quand même rejoindre un serveur qui ne l'a pas encore.
+        PayloadRegistrar registrar = event.registrar("1").optional();
         registrar.playToServer(SauverLivrePayload.TYPE, SauverLivrePayload.STREAM_CODEC, SauverLivrePayload::handleOnServer);
     }
 }
