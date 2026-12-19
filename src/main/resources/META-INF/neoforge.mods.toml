@@ -1,0 +1,43 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "citizenlivres"
+version = "1.0.0"
+displayName = "Citizen Livres"
+authors = "Ishawakiii"
+description = '''
+Livres illustrés du serveur RP Citizen : couverture, titre, pages avec texte et images.
+Fabriqués uniquement par la librairie, écrits ensuite par le joueur qui les possède.
+'''
+
+[[dependencies.citizenlivres]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.215]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.citizenlivres]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+# Images (site du serveur, liens web, affiches fournies)
+[[dependencies.citizenlivres]]
+modId = "citizenaffiches"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
+
+# Fabrication réservée à la librairie + tampon de la librairie vendeuse
+[[dependencies.citizenlivres]]
+modId = "citizenmetiers"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
