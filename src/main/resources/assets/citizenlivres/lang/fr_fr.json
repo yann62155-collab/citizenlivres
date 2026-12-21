@@ -40,7 +40,7 @@
   "screen.citizenlivres.sceller_texte": "Une fois scellé, plus personne ne pourra le modifier, vous compris.",
   "screen.citizenlivres.couverture": "Couverture",
   "screen.citizenlivres.lecture_seule": "Ce livre appartient à un autre joueur : lecture seule.",
-  "screen.citizenlivres.deborde": "Texte trop long pour la page",
+  "screen.citizenlivres.deborde": "Suite sur la page suivante à la lecture",
   "screen.citizenlivres.auto": "Enregistré à la fermeture",
   "screen.citizenlivres.par": "par %s",
   "screen.citizenlivres.chargement": "Chargement de l'image…",

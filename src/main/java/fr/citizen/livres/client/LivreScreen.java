@@ -61,6 +61,10 @@ public class LivreScreen extends Screen {
     private int couleur;
     private final List<PageEdit> pages = new ArrayList<>();
 
+    /** En lecture : une page écrite trop longue est répartie sur plusieurs feuilles, pour ne rien couper. */
+    private record Feuille(int page, int debut, boolean image) {}
+    private final List<Feuille> feuilles = new ArrayList<>();
+
     /** 0 = couverture, n = page n. */
     private int vue;
     private boolean modifie, envoye, texteDeborde;
@@ -97,12 +101,13 @@ public class LivreScreen extends Screen {
         } else {
             bx = (width - bw) / 2;
         }
-        vue = Math.max(0, Math.min(vue, pages.size()));
+        if (!editable) paginer();
+        vue = Math.max(0, Math.min(vue, nbVues()));
 
         // Navigation sous le livre
         int ny = by + bh + 6;
         addRenderableWidget(Button.builder(Component.literal("◀"), b -> aller(vue - 1)).bounds(bx, ny, 20, 20).build()).active = vue > 0;
-        addRenderableWidget(Button.builder(Component.literal("▶"), b -> aller(vue + 1)).bounds(bx + bw - 20, ny, 20, 20).build()).active = vue < pages.size();
+        addRenderableWidget(Button.builder(Component.literal("▶"), b -> aller(vue + 1)).bounds(bx + bw - 20, ny, 20, 20).build()).active = vue < nbVues();
         if (!editable) {
             addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
                     .bounds(bx + bw / 2 - 40, ny, 80, 20).build());
@@ -186,8 +191,44 @@ public class LivreScreen extends Screen {
         return Component.translatable("screen.citizenlivres.disposition." + d);
     }
 
+    private int nbVues() {
+        return editable ? pages.size() : feuilles.size();
+    }
+
+    private static int lignesQuiTiennent(int place) {
+        return place >= 9 ? (place - 9) / 10 + 1 : 0;
+    }
+
+    /** Découpe chaque page en feuilles de lecture (mêmes calculs que dessinerPage). */
+    private void paginer() {
+        feuilles.clear();
+        int cw = bw - 20, ch = bh - 28;
+        int parFeuille = Math.max(1, lignesQuiTiennent(ch));
+        for (int i = 0; i < pages.size(); i++) {
+            PageEdit p = pages.get(i);
+            String cle = ImageCle.normaliser(p.image);
+            boolean image = cle != null && !cle.isEmpty();
+            int total = p.texte.isEmpty() ? 0 : font.split(Component.literal(p.texte), cw).size();
+            int debut;
+            if (image && p.disposition == LivreData.IMAGE_PLEINE) {
+                feuilles.add(new Feuille(i, 0, true));
+                debut = 0;
+            } else {
+                int hImg = image ? ch * 45 / 100 : 0;
+                int place = !image ? ch : ch - hImg - (p.disposition == LivreData.IMAGE_BAS ? 4 : 6);
+                feuilles.add(new Feuille(i, 0, image));
+                debut = Math.min(lignesQuiTiennent(place), total);
+            }
+            while (debut < total) {
+                feuilles.add(new Feuille(i, debut, false));
+                debut += parFeuille;
+            }
+        }
+        if (feuilles.isEmpty()) feuilles.add(new Feuille(0, 0, false));
+    }
+
     private void aller(int nouvelleVue) {
-        vue = Math.max(0, Math.min(nouvelleVue, pages.size()));
+        vue = Math.max(0, Math.min(nouvelleVue, nbVues()));
         rebuildWidgets();
     }
 
@@ -196,7 +237,7 @@ public class LivreScreen extends Screen {
         // En lecture, flèches gauche/droite pour tourner les pages.
         if (!editable) {
             if (key == GLFW.GLFW_KEY_LEFT && vue > 0) { aller(vue - 1); return true; }
-            if (key == GLFW.GLFW_KEY_RIGHT && vue < pages.size()) { aller(vue + 1); return true; }
+            if (key == GLFW.GLFW_KEY_RIGHT && vue < nbVues()) { aller(vue + 1); return true; }
         }
         return super.keyPressed(key, scan, mods);
     }
@@ -243,7 +284,11 @@ public class LivreScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         if (vue == 0) dessinerCouverture(g, bx, by, bw, bh);
-        else texteDeborde = dessinerPage(g, bx, by, bw, bh, pages.get(vue - 1), vue);
+        else if (editable) texteDeborde = dessinerPage(g, bx, by, bw, bh, pages.get(vue - 1), 0, true, vue);
+        else {
+            Feuille f = feuilles.get(vue - 1);
+            dessinerPage(g, bx, by, bw, bh, pages.get(f.page()), f.debut(), f.image(), vue);
+        }
     }
 
     @Override
@@ -251,16 +296,16 @@ public class LivreScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(font, titre.isBlank() ? title : Component.literal(titre), bx + bw / 2, 8, OR_CLAIR);
 
-        // Numéro de vue sous le livre
-        String ou = vue == 0 ? Component.translatable("screen.citizenlivres.couverture").getString() : vue + " / " + pages.size();
-        g.drawCenteredString(font, ou, bx + bw / 2, by + bh + 12, TEXTE_PANNEAU);
-
         if (!editable) {
             if (appartientAutre && !scelle) {
                 g.drawCenteredString(font, Component.translatable("screen.citizenlivres.lecture_seule"), width / 2, by + bh + 30, 0xFFA0A0A0);
             }
             return;
         }
+
+        // Numéro de page entre les flèches (en lecture, le bouton Terminé est à cet endroit)
+        String ou = vue == 0 ? Component.translatable("screen.citizenlivres.couverture").getString() : vue + " / " + pages.size();
+        g.drawCenteredString(font, ou, bx + bw / 2, by + bh + 12, TEXTE_PANNEAU);
 
         int y = by;
         if (vue == 0) {
@@ -282,7 +327,7 @@ public class LivreScreen extends Screen {
                 ly += 11;
             }
             if (texteDeborde) {
-                g.drawString(font, Component.translatable("screen.citizenlivres.deborde"), rx, ly, ROUGE);
+                g.drawString(font, Component.translatable("screen.citizenlivres.deborde"), rx, ly, 0xFFD8B060);
             }
         }
         g.drawString(font, Component.translatable("screen.citizenlivres.auto"), rx, by + bh - 32, 0xFF909090);
@@ -320,19 +365,24 @@ public class LivreScreen extends Screen {
         }
     }
 
-    /** Dessine une page ; renvoie true si le texte ne tient pas en entier. */
-    private boolean dessinerPage(GuiGraphics g, int x, int y, int w, int h, PageEdit page, int numero) {
+    /**
+     * Dessine une page à partir de la ligne {@code debut} (feuilles suivantes en lecture).
+     * {@code avecImage} = false pour une feuille de suite : texte seul sur toute la hauteur.
+     * Renvoie true si une partie du texte ne tient pas sur cette feuille.
+     */
+    private boolean dessinerPage(GuiGraphics g, int x, int y, int w, int h, PageEdit page, int debut, boolean avecImage, int numero) {
         g.fill(x - 3, y - 3, x + w + 3, y + h + 3, BOIS);
         g.fill(x, y, x + w, y + h, PARCHEMIN);
         cadre(g, x + 4, y + 4, w - 8, h - 8, 0xFFC8AE78);
 
         int cx = x + 10, cy = y + 10, cw = w - 20, ch = h - 28;
         String cle = ImageCle.normaliser(page.image);
-        boolean image = cle != null && !cle.isEmpty();
+        boolean image = avecImage && cle != null && !cle.isEmpty();
         boolean deborde = false;
 
         if (image && page.disposition == LivreData.IMAGE_PLEINE) {
             dessinerImage(g, cle, cx, cy, cw, ch, ENCRE);
+            deborde = !page.texte.isBlank();
         } else {
             int hImg = image ? ch * 45 / 100 : 0;
             int texteY = cy, texteBas = cy + ch;
@@ -343,10 +393,10 @@ public class LivreScreen extends Screen {
                 dessinerImage(g, cle, cx, cy, cw, hImg, ENCRE);
                 texteY = cy + hImg + 6;
             }
-            List<FormattedCharSequence> lignes = font.split(Component.literal(page.texte), cw);
-            for (FormattedCharSequence l : lignes) {
+            List<FormattedCharSequence> lignes = page.texte.isEmpty() ? List.of() : font.split(Component.literal(page.texte), cw);
+            for (int i = debut; i < lignes.size(); i++) {
                 if (texteY + 9 > texteBas) { deborde = true; break; }
-                g.drawString(font, l, cx, texteY, ENCRE, false);
+                g.drawString(font, lignes.get(i), cx, texteY, ENCRE, false);
                 texteY += 10;
             }
         }

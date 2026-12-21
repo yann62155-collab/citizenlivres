@@ -40,7 +40,7 @@
   "screen.citizenlivres.sceller_texte": "Once sealed, nobody can edit it anymore, including you.",
   "screen.citizenlivres.couverture": "Cover",
   "screen.citizenlivres.lecture_seule": "This book belongs to another player: read only.",
-  "screen.citizenlivres.deborde": "Text too long for the page",
+  "screen.citizenlivres.deborde": "Continues on the next page when read",
   "screen.citizenlivres.auto": "Saved when closed",
   "screen.citizenlivres.par": "by %s",
   "screen.citizenlivres.chargement": "Loading picture…",
